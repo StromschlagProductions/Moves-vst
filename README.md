@@ -23,7 +23,7 @@ kurz ausschaltet.
 
 – Lars Eickstädt, Stromschlag Audio
 
-**Aktuelle Version: 1.3** · [Änderungen und Prüfstand](docs/releases/1.3.md)
+**Aktuelle Version: 1.4** · [Änderungen und Prüfstand](docs/releases/1.4.md)
 
 ## Oberfläche
 
@@ -31,12 +31,12 @@ Oben links Logo und Name, rechts Dunkel/Hell und die Hilfe (**?**). Darunter die
 und Pegelanzeige sowie eine kompakte Karte mit den beiden Reglern. Farbschema und
 Fenstergröße (50–300 %) werden mit dem Projekt gespeichert.
 
-![MOVES 1.3 – dunkle Oberfläche mit Ereignisvorschau und Reglern in Radiophone-Größe](docs/oberflaeche-dunkel.png)
+![MOVES 1.4 – dunkle Oberfläche mit Ereignisvorschau und Reglern in Radiophone-Größe](docs/oberflaeche-dunkel.png)
 
 <details>
 <summary>Helle Oberfläche ansehen</summary>
 
-![MOVES 1.3 – helle Oberfläche](docs/oberflaeche-hell.png)
+![MOVES 1.4 – helle Oberfläche](docs/oberflaeche-hell.png)
 
 </details>
 
@@ -58,17 +58,19 @@ tatsächlich verarbeiteten Audio; die Anzeige misst Spitzenpegel in dBFS, keine 
 Bei Änderungen der Aktivität wird die Vorschau für den aktuellen Wert neu berechnet;
 bereits laufende Geräusche klingen aus. Die Vorschau ist keine aufgezeichnete Historie.
 
-Samples werden beim Laden intern behutsam im Pegel angeglichen. Bewegungen erhalten
-einen aktiven RMS-Bezug von −30 dBFS, Atem-/Nasengeräusche von −36 dBFS. Gain ist auf
-+36 dB und der Sample-Spitzenpegel auf −16 dBFS begrenzt. Kurze Impulse werden mit einer
-vorausschauenden, geglätteten Hüllkurve abgeschwächt. Weiche Ein-/Ausblendungen schützen
-Sample- und Ereignisränder. Die Originaldateien bleiben unverändert. Eine weiche
-Ausgangskennlinie schützt vor hartem Clipping bei Überlagerungen und hohem Ausgangspegel.
-Diese internen Werte sind keine Lautheitsnormierung des fertigen Hörspiels.
+Samples werden beim Laden intern auf eine leise Präsenz abgestimmt. Eine kurze RMS-Hüllkurve und
+eine langsame Pegelnachführung dämpfen harte Einsätze auch innerhalb eines Samples. Weiche
+Spitzenkennlinien begrenzen kurze Impulse, ohne den gesamten leisen Geräuschkörper herunterzuziehen.
+Längere Ein-/Ausblendungen schützen Sample- und Ereignisränder. Bewegungen erhalten einen aktiven
+RMS-Zielbezug von −40 dBFS, Atem-/Nasengeräusche von −46 dBFS. Die internen Sample-Spitzen sind auf
+−30 bzw. −36 dBFS begrenzt; Ereignisvariation, Überlagerungen und der Ausgangsregler wirken danach.
+Maximal +36 dB Aufholverstärkung; die Originaldateien bleiben unverändert. Das sind keine
+LUFS-Zielwerte für das fertige Hörspiel.
 
-**Wichtig für alte Projekte:** 1.2 klingt bewusst anders. Wichtige ältere Szenen vor dem
-Update als Audio sichern. Das Zustandsformat und die Parameter-IDs bleiben lesbar;
-das stellt keine klangidentische Wiedergabe älterer Versionen sicher.
+**Bestehende Projekte:** 1.4 klingt bewusst leiser und weicher als 1.3. Gespeicherte Parameter und
+Ereignisfolgen bleiben lesbar, die Audioausgabe ist klanglich verändert. Bei laufender Wiedergabe
+folgt die Engine weiterhin genau der Hostposition. Bei Stop läuft sie auf einer eigenen Uhr weiter,
+sodass der feststehende Abspielcursor keine kurze Dauerschleife mehr erzeugt.
 
 ## Anwendung
 
@@ -84,8 +86,9 @@ das stellt keine klangidentische Wiedergabe älterer Versionen sicher.
   ist MOVES nach einem weichen 40-ms-Übergang stumm, sofern der Host den Plugin-Bypass aufruft.
 - **Reproduzierbar:** Bei gleicher Projektposition und gleichen Reglerwerten entsteht immer dieselbe
   Ereignisfolge – ein zweiter Export derselben Szene klingt also nicht zufällig anders, auch nach einem Sprung
-  mitten in die Szene oder bei Loop-Wiedergabe. Voraussetzung ist eine während der Wiedergabe gleichbleibende
-  Abtastrate.
+  mitten in die Szene oder bei Loop-Wiedergabe. Voraussetzung sind laufender Host-Transport und eine während der Wiedergabe gleichbleibende
+  Abtastrate. Bei gestopptem Transport läuft die Präsenz intern weiter; Play und Aufnahme folgen wieder
+  der Projektposition.
 - Die Samplebibliothek ist fest eingebaut; es ist keine manuelle Ordnerverwaltung nötig. Details zur Herkunft
   und automatischen Aufbereitung der Aufnahmen: [docs/SAMPLES.md](docs/SAMPLES.md).
 
@@ -123,6 +126,8 @@ ctest --test-dir build-dsp --output-on-failure
 Die Versionsnummer steht in der Datei `VERSION`, im Plugin-Kopf und im Namen der Release. Versionsschema und
 Release-Ablauf: [docs/VERSIONING.md](docs/VERSIONING.md).
 
+- **1.4** – Dauerton bei gestopptem Host behoben; leisere, weichere Präsenz statt harter
+  Knusper-Einsätze. [Details und Prüfstand](docs/releases/1.4.md).
 - **1.3** – Korrektur der Anzeige: Umlaute in den Reglerbeschriftungen und in den Parameternamen werden richtig dargestellt, der Untertitel „Audio Drama Presence Simulator“ steht wieder im Kopf. Klang unverändert gegenüber 1.2. [Release-Hinweise](docs/releases/1.3.md).
 - **1.2** – Neue Abstimmung, Anzeige und Funktionskorrekturen. [Details und Grenzen](docs/releases/1.2.md).
 - **1.1** – Der Plugin-Ordner heißt jetzt `Moves.vst3` (wie bei den anderen Plugins, vorher `MOVES.vst3`); Hilfetext mit richtigen Umlauten; Klang und gespeicherte Projekte unverändert. [Release-Hinweise](docs/releases/1.1.md).
@@ -160,10 +165,10 @@ Release-Ablauf: [docs/VERSIONING.md](docs/VERSIONING.md).
   technische Prüfung ist kein subjektiver Hörtest.
 - Die Positionsgarantie gilt bei festen Parametern, gleichem Seed und gleicher Abtastrate.
   Glättungshistorien bei Automation benötigen Vorlauf. Weitere Grenzen und die bewussten
-  Klangänderungen gegenüber älteren Projekten: [Release-Hinweise 1.2](docs/releases/1.2.md).
+  Klangänderungen gegenüber älteren Projekten: [Release-Hinweise 1.4](docs/releases/1.4.md).
 - Die Samplebibliothek wurde automatisch aus den Rohaufnahmen segmentiert und ab 1.2 intern aufbereitet, aber noch nicht durchgehört; siehe
   [docs/SAMPLES.md](docs/SAMPLES.md) für die automatisch markierten Kandidaten zur Kontrolle.
-- Ohne eine vom Host gemeldete Projektposition (z. B. manche Standalone-Testumgebungen ohne Transport) fällt
+- Bei gestopptem Host oder ohne eine vom Host gemeldete Projektposition (z. B. manche Standalone-Testumgebungen ohne Transport) fällt
   MOVES auf einen intern ab 0 fortlaufend gezählten Ersatzwert zurück; die Reproduzierbarkeits-Garantie gilt
   dann weiterhin innerhalb eines Durchlaufs, aber nicht zwingend positionsgenau zum Host-Transport.
 - Kein Airwindows-Code wird verwendet: Die Signalverarbeitung beschränkt sich auf Sample-Wiedergabe mit

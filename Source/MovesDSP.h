@@ -40,46 +40,64 @@ inline Params sanitize(Params p)
 inline float cosineFade(double x)
 { return .5f - .5f * float(std::cos(3.141592653589793 * std::clamp(x, 0.0, 1.0))); }
 
-// Runs once on loading, never in processBlock. Preserve source WAVs. A bidirectional
-// peak envelope anticipates isolated impulses; smooth gain reduces their crest before
-// bounded active-RMS matching. Breaths deliberately sit 6 dB below movements.
+// Runs once on loading, never in processBlock. Preserve source WAVs. A short
+// centred RMS window catches internal impacts; a slower envelope lets the cloth
+// texture emerge gently instead of reproducing sharp foreground Foley attacks.
+// Local soft knees tame isolated peaks without turning down an entire quiet clip.
 inline void conditionClip(SampleClip& clip, Category category)
 {
     auto& x = clip.data;
     if (x.empty()) return;
     const double rate = validRate(clip.sourceRate);
     float peak = 0;
-    for (auto& s : x) { if (!std::isfinite(s)) s = 0; peak = std::max(peak, std::abs(s)); }
-    if (peak < 1.0e-8f) { std::fill(x.begin(), x.end(), 0); return; }
-    double energy = 0; size_t active = 0;
-    for (float s : x) { energy += double(s)*s; ++active; }
-    const float rms = float(std::sqrt(energy / double(std::max<size_t>(1, active))));
-    const float threshold = std::max(1.0e-8f, rms * 2.8f);
-    std::vector<float> envelope(x.size());
-    const float ahead = float(std::exp(-1.0 / (.025 * rate)));
-    float e = 0;
-    for (size_t i = x.size(); i-- > 0;) { e = std::max(std::abs(x[i]), e*ahead); envelope[i] = e; }
-    const float release = float(std::exp(-1.0 / (.090 * rate)));
-    const float smoothing = float(1-std::exp(-1.0/(.004*rate)));
-    float gain = 1; e = 0;
-    for (size_t i = 0; i < x.size(); ++i)
+    double energy = 0;
+    for (auto& s : x)
     {
-        e = std::max(envelope[i], e*release);
-        const float desired = e > threshold ? std::pow(threshold/e, 1.5f) : 1;
-        gain += (desired-gain)*smoothing;
-        const double fadeIn = std::min(.035*rate, double(x.size())*.2);
-        const double fadeOut = std::min(.080*rate, double(x.size())*.25);
-        x[i] *= gain * cosineFade(double(i)/std::max(1.0,fadeIn))
-                     * cosineFade(double(x.size()-1-i)/std::max(1.0,fadeOut));
+        if (!std::isfinite(s)) s = 0;
+        peak = std::max(peak, std::abs(s)); energy += double(s)*s;
+    }
+    if (peak < 1.0e-8f) { std::fill(x.begin(), x.end(), 0); return; }
+    const float rms = float(std::sqrt(energy/double(x.size())));
+    const float threshold = std::max(1.0e-8f, rms*1.8f);
+    const size_t radius = std::max<size_t>(1, size_t(.005*rate));
+    std::vector<float> envelope(x.size());
+    double window = 0;
+    for (size_t j=0; j<std::min(x.size(),radius+1); ++j) window += double(x[j])*x[j];
+    for (size_t i=0; i<x.size(); ++i)
+    {
+        envelope[i] = float(std::sqrt(std::max(0.0,window)/double(2*radius+1)));
+        if (i>=radius) window -= double(x[i-radius])*x[i-radius];
+        if (i+radius+1<x.size()) window += double(x[i+radius+1])*x[i+radius+1];
+    }
+    const float attack = float(1-std::exp(-1/(.100*rate)));
+    const float release = float(1-std::exp(-1/(.200*rate)));
+    float soft = 0;
+    const double fadeIn = std::min(.120*rate, double(x.size())*.3);
+    const double fadeOut = std::min(.250*rate, double(x.size())*.4);
+    for (size_t i=0; i<x.size(); ++i)
+    {
+        const float local = std::max(1.0e-8f,envelope[i]);
+        soft += (local-soft)*(local>soft ? attack : release);
+        const float gain = std::min(1.f,soft/local)*std::min(1.f,threshold/local);
+        const float magnitude = std::abs(x[i]);
+        if (magnitude>2*local)
+            x[i] = std::copysign(local*(2+std::tanh(magnitude/local-2)),x[i]);
+        x[i] *= gain*cosineFade(double(i)/std::max(1.0,fadeIn))
+                    *cosineFade(double(x.size()-1-i)/std::max(1.0,fadeOut));
     }
     peak = 0; for (float s : x) peak = std::max(peak,std::abs(s));
-    energy = 0; active = 0;
+    energy = 0; size_t active = 0;
     for (float s : x) if (std::abs(s)>peak*.032f) { energy += double(s)*s; ++active; }
     const float shapedRms = float(std::sqrt(energy/double(std::max<size_t>(1,active))));
-    const float target = dbToLin(category == Category::movement ? -30.f : -36.f);
-    const float makeup = std::min({target/std::max(shapedRms,1.0e-8f),
-                                  dbToLin(-16.f)/std::max(peak,1.0e-8f), dbToLin(36.f)});
-    for (auto& s : x) s *= makeup;
+    const float target = dbToLin(category == Category::movement ? -40.f : -46.f);
+    const float limit = dbToLin(category == Category::movement ? -30.f : -36.f);
+    const float makeup = std::min(target/std::max(shapedRms,1.0e-8f),dbToLin(36.f));
+    for (auto& s : x)
+    {
+        s *= makeup;
+        const float magnitude = std::abs(s), knee = limit*.5f;
+        if (magnitude>knee) s = std::copysign(knee+knee*std::tanh((magnitude-knee)/knee),s);
+    }
 }
 
 // A local-priority point process: an eligible cell wins only if no higher-priority
@@ -164,7 +182,9 @@ public:
                 if(offset>=duration) { voice.used=false; continue; }
                 if(offset<0) continue;
                 const double read=offset*validRate(clip.sourceRate)/sampleRate*ev.speed;
-                const float envelope=cosineFade(offset/(.025*sampleRate))*cosineFade((duration-1-offset)/(.065*sampleRate));
+                const double attack=std::min(.100*sampleRate,duration*.3);
+                const double release=std::min(.200*sampleRate,duration*.4);
+                const float envelope=cosineFade(offset/std::max(1.0,attack))*cosineFade((duration-1-offset)/std::max(1.0,release));
                 mono+=readCubic(clip.data,read)*ev.gain*envelope;
                 activeMask|=ev.category==Category::movement ? 1 : 2;
             }

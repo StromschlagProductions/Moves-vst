@@ -69,3 +69,21 @@ Ränder angewendet. Eine begrenzte Pegelangleichung macht leise Bewegungen nutzb
 ordnet Atem-/Nasengeräusche darunter ein. Zielwerte und Grenzen stehen in den
 [Release-Hinweisen 1.2](releases/1.2.md). Diese Bearbeitung ersetzt keine Hörprüfung
 der Aufnahmeinhalte und kann einen ungeeigneten Geräuschtyp nicht passend machen.
+
+
+## Ab 1.4: dezente Präsenz statt betonter Einsätze
+
+Die Quellaufnahmen und die Segmentauswahl bleiben unverändert. Eine zentrierte
+10-ms-RMS-Hüllkurve erkennt kurze Energieanstiege auch mitten im Sample. Eine
+100-/200-ms-Pegelnachführung und weiche lokale Spitzenkennlinien schwächen harte
+Einsätze und Einzelimpulse ab. Sample-Fades reichen bis 120/250 ms, zusätzliche
+Ereignis-Fades bis 100/200 ms; bei kurzen Clips sind die Zeiten proportional begrenzt.
+
+Der aktive RMS-Zielbezug sinkt auf −40 dBFS für Bewegungen und −46 dBFS für Atmer.
+Weiche Spitzenbegrenzung bei −30/−36 dBFS ersetzt die bisherige Absenkung des ganzen
+Samples anhand seiner höchsten Spitze. Die maximale Aufholverstärkung bleibt +36 dB.
+Diese Werte gelten vor Ereignisvariation, Überlagerungen und dem Ausgangsregler;
+sie sind keine LUFS-Normierung. Ereignisplanung und Aktivitätsregler bleiben erhalten.
+
+Eine starke Kleidungsaktion bleibt ihrem Inhalt nach eine Kleidungsaktion. Die
+Aufbereitung ersetzt keine inhaltliche Auswahl oder zusätzliche leise Aufnahmen.

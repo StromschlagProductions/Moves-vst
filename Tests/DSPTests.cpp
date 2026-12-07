@@ -4,6 +4,7 @@
 // (ein Sprung mitten in die Szene liefert dasselbe Ergebnis wie durchgehendes Abspielen).
 #include "TestSupport.h"
 #include "../Source/MovesDSP.h"
+#include <limits>
 #include <random>
 #include <vector>
 
@@ -195,9 +196,44 @@ int main()
         for(size_t i=0;i<clip.data.size();++i) if(i!=24000) bodyPeak=std::max(bodyPeak,std::abs(clip.data[i]));
         CHECK (std::abs(clip.data[24000])<bodyPeak); // isolated impulse no longer dominates
         CHECK (clip.data.front()==0 && clip.data.back()==0);
-        for(float v:clip.data) CHECK (std::isfinite(v) && std::abs(v)<=mv::dbToLin(-16.f)+1e-6f);
+        for(float v:clip.data) CHECK (std::isfinite(v) && std::abs(v)<=mv::dbToLin(-30.f)+1e-6f);
         std::cout << "OK: impulsarme Sampleaufbereitung, weiche Raender, begrenzter Pegel\n";
     }
+    // Presence rather than foreground Foley: a hard-onset noise recording must
+    // emerge gently, with a quiet body and breaths consistently below movements.
+    // Ratios also check the attack shape independently of overall attenuation.
+    for (double rate : { 44100., 48000. })
+    {
+        mv::SampleClip movement; movement.sourceRate=rate;
+        movement.data.resize(size_t(rate));
+        std::mt19937 rng(77);
+        for(auto& s:movement.data) s=(rng()&1) ? .1f : -.1f;
+        auto breath=movement;
+        mv::conditionClip(movement,mv::Category::movement);
+        mv::conditionClip(breath,mv::Category::breath);
+        auto rms=[](const std::vector<float>& x,size_t start,size_t count) {
+            double sum=0;for(size_t i=start;i<start+count;++i)sum+=double(x[i])*x[i];
+            return std::sqrt(sum/double(count));
+        };
+        const auto window=size_t(rate*.040);
+        CHECK(rms(movement.data,0,window)<rms(movement.data,size_t(rate*.4),window)*.25);
+        const double body=rms(movement.data,0,movement.data.size());
+        CHECK(body<=mv::dbToLin(-40.f)*1.01 && body>=mv::dbToLin(-40.f)*.8);
+        CHECK(std::abs(20*std::log10(body/rms(breath.data,0,breath.data.size()))-6)<.01);
+        for(float s:movement.data) CHECK(std::isfinite(s) && std::abs(s)<=mv::dbToLin(-30.f));
+        for(float s:breath.data) CHECK(std::isfinite(s) && std::abs(s)<=mv::dbToLin(-36.f));
+        CHECK(movement.data.front()==0 && movement.data.back()==0);
+        CHECK(breath.data.front()==0 && breath.data.back()==0);
+    }
+    // Tiny, invalid and silent recordings stay finite and bounded on the load path.
+    for(size_t length:{size_t(0),size_t(1),size_t(2),size_t(32)})
+    {
+        mv::SampleClip clip;clip.sourceRate=std::numeric_limits<double>::quiet_NaN();
+        clip.data.assign(length,std::numeric_limits<float>::infinity());
+        mv::conditionClip(clip,mv::Category::movement);
+        for(float s:clip.data) CHECK(s==0);
+    }
+    std::cout << "OK: dezenter Grundpegel, langsamer Einsatz und zurueckhaltende Atemgeraeusche\n";
     std::cout << "Alle MOVES-DSP-Tests erfolgreich.\n";
     return 0;
 }

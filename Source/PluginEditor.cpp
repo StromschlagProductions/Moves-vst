@@ -34,9 +34,9 @@ static juce::AttributedString buildHelp (juce::Colour text, juce::Colour accent,
     head ("ANZEIGE");
     body ("Die Zeitleiste zeigt die Ereignisplanung bei der aktuellen Aktivität: Bewegungen orange, Atem-/Nasengeräusche gedämpft grün. Die senkrechte Marke zeigt die aktuelle Position. Bei Änderungen der Aktivität wird die Vorschau neu berechnet; bereits laufende Geräusche klingen weich aus. Status und Pegelanzeige zeigen die tatsächliche Ausgabe. Die Pegelanzeige ist ein Spitzenpegelmesser, kein LUFS-Messer.");
     head ("WEICHE GERÄUSCHE");
-    body ("Kurze Impulse werden beim Laden vorausschauend abgeschwächt. Weiche Ein- und Ausblendungen schützen die Ereignisränder; Lautstärkeänderungen werden geglättet. Es gibt keine zusätzlichen Regler dafür.");
+    body ("Kurze Impulse und harte Einsätze werden intern abgeschwächt. Langsame Ein- und Ausblendungen lassen die leisen Bewegungen weich entstehen und ausklingen; Lautstärkeänderungen werden geglättet. Es gibt keine zusätzlichen Regler dafür.");
     head ("WIEDERGABE UND PROJEKT");
-    body ("Jede neue Instanz hat ihre eigene, im Projekt gespeicherte Ereignisfolge. Bei gleichbleibenden Parametern und gleicher Abtastrate liefern Zeitsprünge und Loops denselben Abschnitt wie durchgehende Wiedergabe. Ohne Hostposition läuft ein interner Zähler. Klangänderungen gegenüber älteren Versionen sind beabsichtigt; wichtige ältere Szenen vorher als Audio sichern.");
+    body ("Jede neue Instanz hat ihre eigene, im Projekt gespeicherte Ereignisfolge. Bei laufender Wiedergabe, gleichbleibenden Parametern und gleicher Abtastrate liefern Zeitsprünge und Loops denselben Abschnitt wie durchgehende Wiedergabe. Bei Stop oder ohne Hostposition läuft die Geräuschfolge intern weiter. Play und Aufnahme folgen wieder der Projektposition. Klangänderungen gegenüber älteren Versionen sind beabsichtigt; wichtige ältere Szenen vorher als Audio sichern.");
     head ("BEDIENUNG");
     body ("Doppelklick oder Strg-Klick setzt einen Regler zurück. Zahlenwerte können direkt eingegeben werden, auch mit Dezimalkomma. Dunkel/Hell und Fenstergröße werden mit dem Projekt gespeichert. Die Oberfläche ist von 50 bis 300 % skalierbar.");
     s.append (u8 ("Idee und Konzept: Lars Eickstädt · Stromschlag Audio"), juce::Font (juce::FontOptions (12)), dim);

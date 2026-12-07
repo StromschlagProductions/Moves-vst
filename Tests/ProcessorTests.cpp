@@ -20,6 +20,33 @@ static void layout (MovesProcessor& p, int out)
     CHECK (p.setBusesLayout (buses));
 }
 
+struct TransportHead : juce::AudioPlayHead
+{
+    int64_t sample = 0;
+    bool playing = false, recording = false, hasSample = true, available = true;
+    juce::Optional<PositionInfo> getPosition() const override
+    {
+        if (! available) return {};
+        PositionInfo p;
+        if (hasSample) p.setTimeInSamples (sample);
+        p.setIsPlaying (playing);
+        p.setIsRecording (recording);
+        return p;
+    }
+};
+
+static void shareFixedSequence (MovesProcessor& a, MovesProcessor& b)
+{
+    juce::MemoryBlock state;
+    a.getStateInformation (state);
+    auto xml = juce::AudioProcessor::getXmlFromBinary (state.getData(), int (state.getSize()));
+    CHECK (xml != nullptr);
+    xml->setAttribute ("sequenceSeed", int (0x4D6F7665u));
+    juce::AudioProcessor::copyXmlToBinary (*xml, state);
+    a.setStateInformation (state.getData(), int (state.getSize()));
+    b.setStateInformation (state.getData(), int (state.getSize()));
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI init;
@@ -43,6 +70,76 @@ int main()
         }
     }
     std::cout << "OK: Abtastraten/Blockgroessen/Layouts ohne Fehler, ohne Allokation\n";
+
+    // A DAW keeps processing generators while stopped, but its sample cursor freezes.
+    // Compare with a continuously advancing host: real samples must keep progressing,
+    // rather than looping a block-sized slice into a pitched tone (MOVES 1.3 bug).
+    for (double fs : { 44100., 48000. })
+    for (int blockSize : { 64, 256, 512, 1024 })
+    {
+        TransportHead stopped, running;
+        stopped.sample = 19968; running.playing = true;
+        MovesProcessor a, b;
+        parameter (a, "movement", 1); shareFixedSequence (a, b);
+        a.setPlayHead (&stopped); b.setPlayHead (&running);
+        a.prepareToPlay (fs, blockSize); b.prepareToPlay (fs, blockSize);
+        juce::AudioBuffer<float> x (2, blockSize), y (2, blockSize);
+        bool audible = false;
+        for (int64_t start = 0; start < int64_t (fs * 6); start += blockSize)
+        {
+            running.sample = start;
+            // Moving the stopped edit cursor must not restart the generator either.
+            if (start > int64_t (fs * 3)) stopped.sample = int64_t (fs * 40);
+            { NoAllocations guard; a.processBlock (x, midi); b.processBlock (y, midi); }
+            for (int c = 0; c < 2; ++c)
+                for (int i = 0; i < blockSize; ++i)
+                {
+                    CHECK (x.getSample (c, i) == y.getSample (c, i));
+                    audible |= x.getSample (c, i) != 0;
+                }
+        }
+        CHECK (audible);
+    }
+    std::cout << "OK: gestoppter Host bei 44,1/48 kHz spielt echte Samples fortlaufend statt Block-Schleifen\n";
+
+    // Start/stop, stationary cursor, recording, host-less fallback and rate changes.
+    // The reference always reports the exact sample position expected from the clock.
+    {
+        TransportHead host, reference; reference.playing = true;
+        MovesProcessor a, b;
+        parameter (a, "movement", 1); shareFixedSequence (a, b);
+        a.setPlayHead (&host); b.setPlayHead (&reference);
+        juce::AudioBuffer<float> x (2, 256), y (2, 256);
+        for (double fs : { 48000., 44100., 48000. })
+        {
+            a.prepareToPlay (fs, 256); b.prepareToPlay (fs, 256);
+            int64_t expected = 0;
+            for (int block = 0; block < 700; ++block)
+            {
+                host.available = block < 500;
+                host.hasSample = block < 450;
+                host.playing = block < 100 || (block >= 300 && block < 400) || block >= 450;
+                host.recording = block >= 200 && block < 300; // recording even without isPlaying
+                if (host.playing || host.recording)
+                    host.sample = int64_t (fs * (block < 200 ? 1 : 7)) + int64_t (block) * 256;
+                if (host.available && host.hasSample && (host.playing || host.recording))
+                    expected = host.sample;
+                reference.sample = expected;
+                { NoAllocations guard; a.processBlock (x, midi); b.processBlock (y, midi); }
+                for (int c = 0; c < 2; ++c)
+                    for (int i = 0; i < 256; ++i)
+                        CHECK (x.getSample (c, i) == y.getSample (c, i));
+                expected += 256;
+                CHECK (std::abs (a.getDisplayPosition() - double (expected) / fs) < 1e-10);
+            }
+            a.reset(); b.reset();
+            host.playing = host.recording = false; host.available = host.hasSample = true;
+            reference.sample = 0;
+            a.processBlock (x, midi); b.processBlock (y, midi);
+            for (int i = 0; i < 256; ++i) CHECK (x.getSample (0, i) == y.getSample (0, i));
+        }
+        std::cout << "OK: Start/Stop/Aufnahme, fehlende Hostposition, Reset und Abtastratenwechsel\n";
+    }
 
     // Bypass: MOVES hat keinen Eingang, der durchgereicht werden koennte - im Bypass bleibt es stumm.
     {

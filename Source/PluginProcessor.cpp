@@ -151,8 +151,15 @@ void MovesProcessor::process (juce::AudioBuffer<float>& buffer, bool bypassed)
     if (auto* ph = getPlayHead())
     {
         if (auto position = ph->getPosition())
-            if (auto samples = position->getTimeInSamples())
-                blockStartSample = *samples;
+        {
+            // A stopped host can keep calling processBlock with an unchanged cursor.
+            // Reconstructing that same block on every call loops a tiny slice of noise
+            // into a pitched buzz. Continue the generator's own clock while stopped;
+            // running playback/recording still follows the exact host position.
+            if (position->getIsPlaying() || position->getIsRecording())
+                if (auto samples = position->getTimeInSamples())
+                    blockStartSample = *samples;
+        }
     }
 
     const auto wantedSeed = sequenceSeed.load();
