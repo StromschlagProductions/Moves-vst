@@ -63,9 +63,8 @@ private:
     std::shared_ptr<mv::SampleBank> bank;
     std::vector<float> leftBuf, rightBuf;
 
-    // Fallback-Zaehler, falls der Host keine gueltige Projektposition liefert (z. B. manche
-    // Standalone-Testlaeufe): dann wird intern ab 0 fortlaufend weitergezaehlt. Siehe
-    // Known-Limitations-Hinweis in der Dokumentation.
+    // Continue the generator while the host is stopped or has no sample position.
+    // Running playback/recording reanchors this counter to the host on every block.
     int64_t freeRunningPosition = 0;
     float bypassMix = -1;
 
