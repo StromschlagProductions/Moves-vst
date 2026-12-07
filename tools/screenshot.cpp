@@ -39,7 +39,7 @@ private:
             manifest->setProperty ("version", PLUGIN_VERSION_TEXT);
             manifest->setProperty ("images", images);
             const juce::var data (manifest);
-            if (! output.getChildFile ("screenshots.json").replaceWithText (juce::JSON::toString (data)))
+            if (! output.getChildFile ("screenshots.json").replaceWithText (juce::JSON::toString (data), false, false, "\n"))
             { fail ("Could not write screenshot manifest"); return; }
             stopTimer(); juce::MessageManager::getInstance()->stopDispatchLoop(); return;
         }

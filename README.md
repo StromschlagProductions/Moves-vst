@@ -23,9 +23,7 @@ kurz ausschaltet.
 
 – Lars Eickstädt, Stromschlag Audio
 
-**Prüffassung: 1.4** · [Änderungen und Prüfstand](docs/releases/1.4.md)
-
-Der öffentliche Download bleibt bis zur ausdrücklichen Veröffentlichung bei **1.3**.
+**Aktuelle Version: 1.4** · [Änderungen und Prüfstand](docs/releases/1.4.md)
 
 ## Oberfläche
 
@@ -128,7 +126,7 @@ ctest --test-dir build-dsp --output-on-failure
 Die Versionsnummer steht in der Datei `VERSION`, im Plugin-Kopf und im Namen der Release. Versionsschema und
 Release-Ablauf: [docs/VERSIONING.md](docs/VERSIONING.md).
 
-- **1.4 (Prüffassung)** – Dauerton bei gestopptem Host behoben; leisere, weichere Präsenz statt harter
+- **1.4** – Dauerton bei gestopptem Host behoben; leisere, weichere Präsenz statt harter
   Knusper-Einsätze. [Details und Prüfstand](docs/releases/1.4.md).
 - **1.3** – Korrektur der Anzeige: Umlaute in den Reglerbeschriftungen und in den Parameternamen werden richtig dargestellt, der Untertitel „Audio Drama Presence Simulator“ steht wieder im Kopf. Klang unverändert gegenüber 1.2. [Release-Hinweise](docs/releases/1.3.md).
 - **1.2** – Neue Abstimmung, Anzeige und Funktionskorrekturen. [Details und Grenzen](docs/releases/1.2.md).

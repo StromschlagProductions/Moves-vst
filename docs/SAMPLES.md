@@ -71,7 +71,7 @@ ordnet Atem-/Nasengeräusche darunter ein. Zielwerte und Grenzen stehen in den
 der Aufnahmeinhalte und kann einen ungeeigneten Geräuschtyp nicht passend machen.
 
 
-## Prüffassung 1.4: dezente Präsenz statt betonter Einsätze
+## Ab 1.4: dezente Präsenz statt betonter Einsätze
 
 Die Quellaufnahmen und die Segmentauswahl bleiben unverändert. Eine zentrierte
 10-ms-RMS-Hüllkurve erkennt kurze Energieanstiege auch mitten im Sample. Eine
