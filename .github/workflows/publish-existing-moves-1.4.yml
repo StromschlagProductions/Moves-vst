@@ -1,0 +1,95 @@
+name: Publish existing MOVES 1.4 artifact
+on:
+  push:
+    branches: [codex/publish-moves-1.4-existing-artifact]
+    paths: [.github/workflows/publish-existing-moves-1.4.yml]
+permissions:
+  contents: write
+  actions: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify and publish existing artifact without compilation
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import subprocess,json,hashlib,zipfile,io,pathlib,re,struct,os
+          repo='StromschlagProductions/Moves-vst'
+          prefix='repos/'+repo+'/'
+          def api(path):
+              return json.loads(subprocess.check_output(['gh','api',prefix+path]))
+          def raw(path):
+              return subprocess.check_output(['gh','api',prefix+path])
+          def command(*args):
+              subprocess.run(['gh',*args],check=True)
+          tag=api('git/ref/tags/v1.4')
+          assert tag['object']['sha']=='b43abc460f269cae35221d2b206fa4ad944462c1'
+          artifact=api('actions/artifacts/16094344072')
+          assert artifact['workflow_run']['id']==47898815436 and not artifact['expired']
+          run=api('actions/runs/47898815436')
+          assert run['status']=='completed' and run['conclusion']=='success'
+          assert run['head_sha']=='0f5042e6c42ed63173d05a050784d98105f7508e'
+          # This job only reads the previous binary. No checkout or compiler is used.
+          original=raw('actions/artifacts/16094344072/zip')
+          assert hashlib.sha256(original).hexdigest()=='f7d81d272e812b3e29d85ae61a9d6db3c91f3cb387b4df6c014e0355c0a4797f'
+          root=pathlib.Path('.')
+          package=root/'Moves-v1.4-Windows-VST3.zip'
+          with zipfile.ZipFile(io.BytesIO(original)) as z:
+              assert z.testzip() is None
+              names=[n for n in z.namelist() if n.startswith('Moves.vst3/') and not n.endswith('/')]
+              assert set(names)=={'Moves.vst3/Contents/Resources/moduleinfo.json','Moves.vst3/Contents/x86_64-win/Moves.vst3'}
+              binary=z.read('Moves.vst3/Contents/x86_64-win/Moves.vst3')
+              assert hashlib.sha256(binary).hexdigest()=='6437e9a2cb58611b0ca77c63717eb453f0c437086d0eebb0db42350937357e22'
+              assert binary[:2]==b'MZ'
+              pe=struct.unpack_from('<I',binary,0x3c)[0]
+              assert binary[pe:pe+4]==b'PE\x00\x00' and struct.unpack_from('<H',binary,pe+4)[0]==0x8664
+              meta=json.loads(re.sub(r',\s*([}\]])',r'\1',z.read('Moves.vst3/Contents/Resources/moduleinfo.json').decode('utf-8-sig')))
+              assert meta['Version']=='1.4' and meta['Factory Info']['Vendor']=='Stromschlag Audio'
+              for key in ['FileVersion','ProductVersion']:
+                  needle=(key+'\0').encode('utf-16le')
+                  i=binary.find(needle); assert i>=0
+                  pos=(i+len(needle)+3)&~3; end=pos
+                  while binary[end:end+2]!=b'\0\0': end+=2
+                  assert binary[pos:end].decode('utf-16le')=='1.4'
+              with zipfile.ZipFile(package,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as out:
+                  for name in sorted(names):
+                      entry=zipfile.ZipInfo(name,(2026,12,7,0,0,0))
+                      entry.external_attr=0o644<<16
+                      out.writestr(entry,z.read(name),compress_type=zipfile.ZIP_DEFLATED,compresslevel=9)
+              with zipfile.ZipFile(package) as check:
+                  assert check.testzip() is None
+                  for name in names: assert check.read(name)==z.read(name)
+          manifest=raw('contents/docs/screenshots.json?ref=v1.4')
+          import base64
+          manifest=base64.b64decode(json.loads(manifest)['content'])
+          m=json.loads(manifest)
+          assert m['version']=='1.4' and set(m['images'])=={'oberflaeche-dunkel.png','oberflaeche-hell.png'}
+          (root/'screenshots.json').write_bytes(manifest)
+          sha=hashlib.sha256(package.read_bytes()).hexdigest()
+          release=api('releases/475712763')
+          assert release['tag_name']=='v1.4'
+          notes=release['body']
+          notes=notes.replace('c2dba1839976b2ec49d84cacea845659ccd37a227d9c505956fe7230fdf4cc0e',sha)
+          (root/'release-notes.md').write_text(notes,encoding='utf-8')
+          command('release','upload','v1.4',str(package),'screenshots.json','--repo',repo,'--clobber')
+          command('release','edit','v1.4','--repo',repo,'--draft=false','--latest','--notes-file','release-notes.md')
+          public=api('releases/tags/v1.4')
+          assert not public['draft'] and not public['prerelease']
+          assets={a['name']:a for a in public['assets']}
+          assert assets[package.name]['state']=='uploaded'
+          assert assets[package.name]['digest']=='sha256:'+sha
+          assert assets['screenshots.json']['digest']=='sha256:'+hashlib.sha256(manifest).hexdigest()
+          result={'release':public['html_url'],'zip_sha256':sha,'artifact_id':16094344072,'build_run':47898815436,'binary_sha256':hashlib.sha256(binary).hexdigest(),'compiled':False}
+          print(json.dumps(result,indent=2))
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as summary:
+              summary.write('Published existing checked binary without compilation.\n\n'+json.dumps(result,indent=2))
+          PY
+      - name: Cancel stale release run
+        if: always()
+        shell: bash
+        run: |
+          gh api --method POST repos/StromschlagProductions/Moves-vst/actions/runs/47900190878/force-cancel
