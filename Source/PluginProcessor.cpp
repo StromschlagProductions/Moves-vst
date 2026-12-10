@@ -64,6 +64,8 @@ static bool decodeWavFromMemory (const void* data, int size, mv::SampleClip& out
 // defekte oder nicht lesbare Datei wird uebersprungen, nicht die ganze Bibliothek verworfen.
 void MovesProcessor::loadSampleLibrary()
 {
+    static const std::shared_ptr<const mv::SampleBank> sharedBank = []
+    {
     auto newBank = std::make_shared<mv::SampleBank>();
 #if MOVES_HAS_SAMPLES
     struct Entry { juce::String filename; const char* data; int size; };
@@ -95,7 +97,9 @@ void MovesProcessor::loadSampleLibrary()
         else newBank->breaths.push_back (std::move (clip));
     }
 #endif
-    bank = newBank;
+    return std::shared_ptr<const mv::SampleBank> (std::move (newBank));
+    }();
+    bank = sharedBank;
     engine.setBank (bank);
 }
 

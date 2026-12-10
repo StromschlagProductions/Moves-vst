@@ -1,5 +1,7 @@
 # MOVES – Dezente Bewegungs- und Atemgeräusche
 
+Aktuell: **1.5** · [Änderungen und Hinweise](docs/releases/1.5.md)
+
 <img src="Assets/logo.png" alt="Stromschlag Audio" height="64">
 
 VST3-Effekt für Hörspiel-Produktion, der ganz ohne Eingangssignal auskommt. Er erzeugt selbstständig die

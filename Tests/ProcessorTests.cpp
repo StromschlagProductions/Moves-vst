@@ -50,6 +50,14 @@ static void shareFixedSequence (MovesProcessor& a, MovesProcessor& b)
 int main()
 {
     juce::ScopedJuceInitialiser_GUI init;
+    {
+        MovesProcessor a, b;
+        CHECK (a.getSampleBank() != nullptr && a.getSampleBank() == b.getSampleBank());
+        CHECK (a.numMovementSamples() > 0 && a.numBreathSamples() > 0);
+        juce::MemoryBlock state; a.getStateInformation (state);
+        CHECK (a.getSampleBank() == b.getSampleBank());
+    }
+
     juce::MidiBuffer midi;
 
     // Verschiedene Abtastraten, Blockgroessen und Bus-Layouts: kein Absturz, keine

@@ -1,6 +1,7 @@
 #pragma once
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "MovesDSP.h"
+#include <limits>
 
 class MovesProcessor : public juce::AudioProcessor
 {
@@ -22,7 +23,7 @@ public:
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
-    double getTailLengthSeconds() const override { return 3.0; }
+    double getTailLengthSeconds() const override { return std::numeric_limits<double>::infinity(); }
 
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
@@ -60,7 +61,7 @@ private:
     std::atomic<float> outputPeak { 0 };
     std::atomic<int> activityMask { 0 };
     std::atomic<uint64_t> displayCounter { 0 };
-    std::shared_ptr<mv::SampleBank> bank;
+    std::shared_ptr<const mv::SampleBank> bank;
     std::vector<float> leftBuf, rightBuf;
 
     // Continue the generator while the host is stopped or has no sample position.
